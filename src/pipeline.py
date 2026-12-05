@@ -5,6 +5,7 @@ from src.models.baseline import RatingMeanBaseline
 from src.models.quantile import QuantileSpreadModel
 from src.calibration.cqr import CQR
 from src.calibration.drift import DriftMonitor
+from src.calibration.mondrian import MondrianCQR
 
 
 def spread_to_price(df, spread_bps):
@@ -24,7 +25,7 @@ def _evaluate(df, lo, mid, hi):
     }
 
 
-def run_pipeline(n=20000, seed=42, miscoverage=0.1):
+def run_pipeline(n=20000, seed=42, miscoverage=0.1, mondrian=True):
     df = generate_bonds(n, seed)
     train, cal, test = split_data(df, seed)
 
@@ -32,12 +33,17 @@ def run_pipeline(n=20000, seed=42, miscoverage=0.1):
     model = QuantileSpreadModel(miscoverage, seed).fit(train)
 
     lo_c, _, hi_c = model.predict(cal)
-    cqr = CQR(miscoverage).fit(lo_c, hi_c, cal["spread_bps"].to_numpy())
+    y_c = cal["spread_bps"].to_numpy()
+    cqr = CQR(miscoverage).fit(lo_c, hi_c, y_c)
+    mond = MondrianCQR(miscoverage).fit(lo_c, hi_c, y_c, cal["rating"].to_numpy())
 
     def interval(d):
         lo, mid, hi = model.predict(d)
-        lo, hi = cqr.predict(lo, hi)
-        lo = np.maximum(lo, 0.0)          # true spreads are >= 5 bps, so safe
+        if mondrian:
+            lo, hi = mond.predict(lo, hi, d["rating"].to_numpy())
+        else:
+            lo, hi = cqr.predict(lo, hi)
+        lo = np.maximum(lo, 0.0)          
         return lo, np.clip(mid, lo, hi), hi
 
     res = {}
