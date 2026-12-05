@@ -3,7 +3,7 @@
 **Candidate Name:** Hitesh Kumar
 **Institution & Roll Identifier:** VIT Bhopal | 23BCE10038
 **GitHub Repository Link:** https://github.com/HiteshKumar360/yubi-challenge-hitesh
-**Target Commit Hash:** [SHA of last code commit; the submitted commit adds only this file]
+**Target Commit Hash:** 81dc00f1b43863e523940ac6c551393082351f9c (code frozen at this commit; the commit in my submission email differs only by this line)
 
 ## 1. Problem Definition
 Illiquid bonds rarely trade, so no market price exists. For each bond the engine returns a price estimate with an interval [L, U] that covers the true value 90% of the time on unseen bonds, and it detects and recovers when the market regime shifts.
