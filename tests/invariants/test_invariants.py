@@ -46,3 +46,9 @@ def test_quantile_ordering():
     train, _, test = split_data(generate_bonds(4000, 2), 2)
     lo, mid, hi = QuantileSpreadModel(seed=2).fit(train).predict(test)
     assert (lo <= mid).all() and (mid <= hi).all()
+
+def test_drift_detected_and_recalibration_restores_coverage():
+    r = run_pipeline(n=20000, seed=0)
+    assert r["drift_detected_shift"] == 1.0       
+    assert r["drift_detected_in_dist"] == 0.0      
+    assert abs(r["shift_recal_coverage"] - 0.90) < 0.05

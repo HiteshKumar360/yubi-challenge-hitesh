@@ -4,6 +4,7 @@ from src.data.split import split_data
 from src.models.baseline import RatingMeanBaseline
 from src.models.quantile import QuantileSpreadModel
 from src.calibration.cqr import CQR
+from src.calibration.drift import DriftMonitor
 
 
 def spread_to_price(df, spread_bps):
@@ -59,4 +60,25 @@ def run_pipeline(n=20000, seed=42, miscoverage=0.1):
     s = _evaluate(shifted, *interval(shifted))
     res["shift_coverage"] = s["coverage"]
     res["shift_mean_width_bps"] = s["mean_width_bps"]
+
+    # Regime-shift response: monitor the first 300 observed trades, then recalibrate
+    recent, rest = shifted.iloc[:300], shifted.iloc[300:]
+    lo_m, _, hi_m = interval(recent)
+    drift_shift = DriftMonitor(miscoverage).check(lo_m, hi_m, recent["spread_bps"].to_numpy())
+    res["drift_detected_shift"] = float(drift_shift["drift"])
+    res["drift_p_value_shift"] = drift_shift["p_value"]
+
+    calm = oos.iloc[:300]                                   # false-alarm check
+    lo_n, _, hi_n = interval(calm)
+    drift_calm = DriftMonitor(miscoverage).check(lo_n, hi_n, calm["spread_bps"].to_numpy())
+    res["drift_detected_in_dist"] = float(drift_calm["drift"])
+
+    lo_a, _, hi_a = model.predict(recent)
+    cqr_new = CQR(miscoverage).fit(lo_a, hi_a, recent["spread_bps"].to_numpy())
+    lo_b, _, hi_b = model.predict(rest)
+    lo_b, hi_b = cqr_new.predict(lo_b, hi_b)
+    lo_b = np.maximum(lo_b, 0.0)
+    y_b = rest["spread_bps"].to_numpy()
+    res["shift_recal_coverage"] = float(np.mean((y_b >= lo_b) & (y_b <= hi_b)))
+    res["shift_recal_width_bps"] = float(np.mean(hi_b - lo_b))
     return res
